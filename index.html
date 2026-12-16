@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weihnachts-Jeopardy</title>
+<meta name="claude:search" content="Ein Weihnachts-Quizspiel im Jeopardy-Stil für vier Gruppen, gedacht für die Projektion im Klassenraum. Man wählt eine von vier Spielvarianten mit je 25 Fragen in fünf Kategorien, deckt Fragen auf, blendet die Antwort ein und vergibt Punkte. Dunkelblaue Winternacht mit goldenen Feldern und roten Kategorie-Köpfen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg1:#0b1a33;--gold:#f2c14e;--gold2:#ffe08a;--red:#c8323c;--txt:#fffaf0;--muted:#b9c3d8;
+--g0:#d64550;--g1:#2e9e5b;--g2:#d9961a;--g3:#3b7dd8;color-scheme:dark}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{height:100%}
+body{font-family:"Fredoka",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;color:var(--txt);
+background:radial-gradient(ellipse at top,#1d3a6e 0%,var(--bg1) 60%,#060e1f 100%);overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;cursor:pointer;border:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold2);outline-offset:3px}
+</style>
+</head>
+<body>
+<style>
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+.screen{position:fixed;inset:0;display:none;z-index:1}
+.screen.on{display:flex}
+#start{flex-direction:column;align-items:center;justify-content:center;gap:3.2vh;padding:4vh 4vw;text-align:center}
+#start h1{font-size:clamp(32px,8vh,96px);color:var(--gold);font-weight:700;line-height:1.05;text-shadow:0 0 40px rgba(242,193,78,.35)}
+#start .sub{font-size:clamp(15px,2.6vh,28px);color:var(--muted)}
+.lbl{font-size:clamp(14px,2.2vh,22px);color:var(--gold2);font-weight:600}
+.variants{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2vw;width:min(1200px,92vw)}
+.vbtn{background:linear-gradient(180deg,#1f4382,#163266);border:3px solid var(--gold);border-radius:18px;color:var(--txt);padding:3vh 1vw;font-size:clamp(18px,3.6vh,40px);font-weight:700;transition:transform .15s,background .15s}
+.vbtn:hover{transform:translateY(-4px);background:#24509a}
+.vbtn small{display:block;font-size:clamp(12px,1.8vh,20px);font-weight:500;color:var(--muted);margin-top:.8vh}
+.names{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.5vw;width:min(1200px,92vw)}
+.names input{font:inherit;font-size:clamp(16px,2.4vh,26px);padding:1.2vh 1vw;border-radius:12px;border:3px solid;background:#0d1d3a;color:var(--txt);text-align:center;width:100%}
+.opts{display:flex;gap:3vw;font-size:clamp(14px,2.2vh,24px);color:var(--muted);align-items:center;flex-wrap:wrap;justify-content:center}
+.opts label{display:flex;gap:.6em;align-items:center;cursor:pointer}
+.opts input{width:1.1em;height:1.1em;accent-color:var(--gold)}
+.resume{background:var(--gold);color:#1a1a1a;border-radius:12px;padding:1.4vh 2vw;font-size:clamp(15px,2.4vh,26px);font-weight:700}
+</style>
+<canvas id="snow"></canvas>
+
+<section id="start" class="screen on">
+  <h1>Weihnachts-Jeopardy</h1>
+  <p class="sub">5 Kategorien · 25 Fragen · 4 Gruppen</p>
+  <div id="resumeBox"></div>
+  <p class="lbl">Gruppennamen (optional)</p>
+  <div class="names" id="names"></div>
+  <div class="opts">
+    <label><input type="checkbox" id="optTimer"> Countdown (30 s pro Frage)</label>
+    <label><input type="checkbox" id="optSound" checked> Töne</label>
+  </div>
+  <p class="lbl">Spielvariante wählen</p>
+  <div class="variants" id="variants"></div>
+</section>
+
+<style>
+#board{flex-direction:column;padding:1.6vh 1.6vw;gap:1.2vh}
+.top{display:flex;align-items:center;justify-content:space-between;gap:1vw;height:5.5vh}
+.top .title{font-size:clamp(16px,3.3vh,36px);font-weight:700;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tools{display:flex;gap:.8vw;flex:none}
+.tbtn{background:rgba(255,255,255,.08);color:var(--txt);border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:.8vh 1.1vw;font-size:clamp(12px,1.9vh,20px)}
+.tbtn:hover{background:rgba(255,255,255,.18)}
+.tbtn.hot{background:var(--gold);color:#1a1a1a;font-weight:700;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(242,193,78,.25)}}
+.grid{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:auto repeat(5,minmax(0,1fr));gap:.9vh .8vw}
+.cat{background:linear-gradient(180deg,var(--red),#8f1f28);border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;font-size:clamp(13px,2.6vh,30px);padding:1.2vh .6vw;min-height:10vh;line-height:1.12;border-bottom:4px solid var(--gold);hyphens:auto;-webkit-hyphens:auto}
+.cell{background:linear-gradient(180deg,#1f4382,#152f5e);border-radius:12px;color:var(--gold);font-size:clamp(22px,6vh,68px);font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid rgba(242,193,78,.35);transition:transform .12s,background .12s;position:relative}
+.cell:hover{transform:scale(1.03);background:#2a57a5}
+.cell.used{background:rgba(255,255,255,.035);color:transparent;border-color:rgba(255,255,255,.08);cursor:default;transform:none}
+.cell.used::after{content:attr(data-who);position:absolute;font-size:clamp(11px,2vh,22px);color:var(--muted);font-weight:500;padding:0 .4vw;text-align:center}
+.scores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1vw;height:12vh}
+.score{border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;border:4px solid transparent}
+.score .nm{font-size:clamp(13px,2.4vh,26px);font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:80%}
+.score .pt{font-size:clamp(22px,5vh,56px);font-weight:700;line-height:1}
+.score.turn{border-color:var(--gold2);box-shadow:0 0 26px rgba(242,193,78,.55)}
+.score.turn .nm::before{content:"▶ "}
+.adj{position:absolute;right:.6vw;top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:.4vh}
+.score:hover .adj{display:flex}
+.adj button{background:rgba(0,0,0,.35);color:#fff;border-radius:6px;font-size:clamp(11px,1.5vh,16px);padding:.3vh .5vw}
+.hint{text-align:center;font-size:clamp(11px,1.5vh,16px);color:rgba(255,255,255,.4)}
+</style>
+<section id="board" class="screen">
+  <div class="top">
+    <div class="title" id="btitle">Weihnachts-Jeopardy</div>
+    <div class="tools">
+      <button class="tbtn" id="bFinale">★ Finale</button>
+      <button class="tbtn" id="bFull">Vollbild</button>
+      <button class="tbtn" id="bNew">Neues Spiel</button>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="scores" id="scores"></div>
+  <div class="hint">Feld anklicken · Leertaste = Antwort einblenden · 1–4 = Gruppe richtig · 0 = niemand · Esc = zurück · M = Melodie · Klick auf Gruppennamen = „am Zug“ setzen</div>
+</section>
+
+<style>
+.ov{position:fixed;inset:0;z-index:5;display:none;flex-direction:column;align-items:center;justify-content:center;padding:4vh 6vw;text-align:center;background:radial-gradient(ellipse at center,#1f4382 0%,#0b1a33 80%);gap:3vh}
+.ov.on{display:flex}
+.meta{font-size:clamp(14px,2.8vh,30px);color:var(--gold);font-weight:600}
+.qtext{font-size:clamp(22px,5.4vh,64px);font-weight:600;line-height:1.25;max-width:88vw}
+.gap{display:inline-block;min-width:4em;border-bottom:.12em solid var(--gold);margin:0 .15em}
+.atext{font-size:clamp(20px,4.6vh,54px);font-weight:700;color:var(--gold2);line-height:1.25;max-width:88vw;border-top:2px solid rgba(242,193,78,.4);padding-top:2.5vh}
+.src{font-size:clamp(12px,2vh,22px);color:var(--muted);max-width:80vw}
+.big{background:var(--gold);color:#1a1a1a;font-weight:700;font-size:clamp(16px,3vh,34px);border-radius:14px;padding:1.6vh 3vw}
+.big:hover{filter:brightness(1.08)}
+.ghost{background:transparent;color:var(--muted);font-size:clamp(12px,2vh,22px);text-decoration:underline}
+.award{display:flex;gap:1.2vw;flex-wrap:wrap;justify-content:center}
+.award button{font-size:clamp(14px,2.6vh,30px);font-weight:700;color:#fff;border-radius:12px;padding:1.4vh 1.8vw;border:3px solid transparent}
+.award button:hover{filter:brightness(1.15)}
+.award button.sel{border-color:#fff;box-shadow:0 0 0 5px rgba(255,255,255,.35)}
+.award button.off{opacity:.45}
+.award .none{background:#4a4f5c}
+.timer{width:60vw;height:1.3vh;background:rgba(255,255,255,.12);border-radius:99px;overflow:hidden}
+.timer i{display:block;height:100%;background:var(--gold);width:100%;transition:width .1s linear}
+.tnum{font-size:clamp(16px,3vh,34px);font-weight:700;color:var(--gold)}
+.star{font-size:clamp(60px,16vh,180px);line-height:1;color:var(--gold);animation:spin 4s linear infinite;text-shadow:0 0 40px rgba(242,193,78,.6)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.mel{background:rgba(255,255,255,.1);color:var(--gold2);border:2px solid var(--gold);border-radius:99px;padding:1vh 2vw;font-size:clamp(14px,2.4vh,28px);font-weight:600}
+.mel.bigmel{font-size:clamp(20px,4.4vh,52px);padding:2vh 4vw;border-width:3px}
+.mel:hover{background:rgba(242,193,78,.2)}
+.hide{display:none!important}
+</style>
+<div class="ov" id="ov">
+  <div class="meta" id="oMeta"></div>
+  <div class="star hide" id="oStar">★</div>
+  <div class="qtext" id="oQ"></div>
+  <div class="timer hide" id="oTimer"><i id="oBar"></i></div>
+  <div class="tnum hide" id="oNum"></div>
+  <button class="mel hide" id="oMel">♪ Melodie anspielen</button>
+  <div class="atext hide" id="oA"></div>
+  <div class="src hide" id="oSrc"></div>
+  <button class="big" id="oMain">Antwort einblenden</button>
+  <div class="award hide" id="oAward"></div>
+  <button class="ghost" id="oBack">Zurück zum Spielbrett (Frage bleibt offen)</button>
+</div>
+
+<style>
+#end{flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:3vh}
+#end h2{font-size:clamp(28px,7vh,80px);color:var(--gold);font-weight:700}
+.podium{display:flex;align-items:flex-end;gap:2vw;height:48vh}
+.pod{width:min(18vw,260px);border-radius:14px 14px 0 0;display:flex;flex-direction:column;align-items:center;padding-top:2vh;gap:.6vh;font-weight:700}
+.pod .r{font-size:clamp(28px,6vh,70px);line-height:1}.pod .n{font-size:clamp(14px,2.8vh,32px)}.pod .p{font-size:clamp(18px,3.6vh,42px)}
+.endbtns{display:flex;gap:1.5vw}
+</style>
+<section id="end" class="screen">
+  <h2>Frohe Weihnachten!</h2>
+  <div class="podium" id="podium"></div>
+  <div class="endbtns">
+    <button class="tbtn" id="eBack">Zurück zum Spielbrett</button>
+    <button class="big" id="eNew">Neues Spiel</button>
+  </div>
+</section>
+
+<script>
+{
+const CATS=["Was feiern wir eigentlich?","Bräuche & Rituale","… und was sie bedeuten","Die Weihnachts­geschichte","Weihnachts­lieder"];
+const COL=["var(--g0)","var(--g1)","var(--g2)","var(--g3)"];
+const DEF_NAMES=["Gruppe 1","Gruppe 2","Gruppe 3","Gruppe 4"];
+
+// Fragen: V[v].q[Kategorie][Stufe] = [Frage, Antwort, Quelle]; special = [[Kategorie,Stufe],…] (doppelte Punkte)
+const V=[
+{finale:["Was bedeutet das Wort „Halleluja“, das in vielen Weihnachtsliedern gesungen wird?","„Lobt Gott!“ – hebräisch „hallelu-Jah“: „Preist Jah(we)“.","Hebräisch; u. a. Ps 146–150"],
+special:[[1,2],[3,3]],
+q:[
+[["Wessen Geburt feiern Christen an Weihnachten?","Die Geburt von Jesus Christus.","Lk 2,1–20; Mt 1,18–2,12"],
+["Wie heißt die rund vierwöchige Vorbereitungszeit auf Weihnachten?","Die Adventszeit (der Advent).","Kirchenjahr"],
+["Was bedeutet das lateinische Wort „adventus“?","„Ankunft“ – gemeint ist die erwartete Ankunft (Geburt) Christi.","lat. adventus = Ankunft"],
+["Wie viele Adventssonntage gibt es vor Weihnachten?","Vier.","Der 1. Advent ist der vierte Sonntag vor dem 25. Dezember"],
+["Woher kommt das Wort „Weihnachten“?","Aus dem Mittelhochdeutschen „ze wīhen nahten“ – „in den geweihten (heiligen) Nächten“.","Kluge, Etymologisches Wörterbuch; belegt seit dem 12. Jh."]],
+[["An welchem Abend stellen Kinder ihre Stiefel für den Nikolaus vor die Tür?","Am Abend des 5. Dezember – der Nikolaustag ist der 6. Dezember.","Gedenktag des hl. Nikolaus: 6. Dezember"],
+["Wie viele Türchen hat ein klassischer Adventskalender?","24 – vom 1. bis 24. Dezember.",""],
+["Wie heißt die Darstellung der Geburtsszene mit Figuren von Maria, Josef, dem Kind, Hirten und Tieren?","Die (Weihnachts-)Krippe.","Krippe = Futtertrog, vgl. Lk 2,7"],
+["Wer gilt als Erfinder des Adventskranzes?","Johann Hinrich Wichern – 1839 im „Rauhen Haus“ in Hamburg, einem Heim für Kinder und Jugendliche.","J. H. Wichern, ev. Theologe, Begründer der Inneren Mission"],
+["Sternsinger schreiben z. B. „20*C+M+B+27“ an die Haustür. Wofür steht C+M+B?","„Christus mansionem benedicat“ – „Christus segne dieses Haus“. Volkstümlich auch: Caspar, Melchior, Balthasar.","Aktion Dreikönigssingen (Kindermissionswerk / BDKJ)"]],
+[["Wofür steht der Stern auf der Spitze des Weihnachtsbaums?","Für den Stern von Bethlehem, der den Weisen den Weg zum Kind zeigte.","Mt 2,2.9–10"],
+["Warum wird am Adventskranz jede Woche eine Kerze mehr angezündet?","Das Licht wächst, je näher Weihnachten kommt – Zeichen der Vorfreude auf Christus, das „Licht der Welt“.","Joh 8,12"],
+["Warum nimmt man für den Weihnachtsbaum einen immergrünen Baum?","Immergrün steht mitten im Winter für Leben und Hoffnung.","Brauchtumsdeutung"],
+["Woran erinnert der Brauch, sich zu Weihnachten zu beschenken?","An die Gaben der Weisen für das Kind – und an die christliche Deutung, dass Gott den Menschen in Jesus ein „Geschenk“ macht.","Mt 2,11; Joh 3,16"],
+["Ochs und Esel stehen in fast jeder Krippe – im Weihnachtsevangelium kommen sie aber nicht vor. Woher stammen sie?","Aus dem Buch Jesaja: „Ein Ochse kennt seinen Herrn und ein Esel die Krippe seines Herrn.“ Frühe Christen bezogen die Stelle auf die Krippe Jesu.","Jes 1,3 (Lutherbibel 1912)"]],
+[["In welcher Stadt wurde Jesus laut Bibel geboren?","In Bethlehem.","Lk 2,4–7; Mt 2,1"],
+["Wie heißen die Eltern von Jesus?","Maria und Josef.","Lk 2,4–5"],
+["Warum mussten Maria und Josef nach Bethlehem reisen?","Wegen einer Volkszählung (Schätzung): Jeder musste sich in seiner Heimatstadt eintragen lassen – Josef stammte aus dem Haus Davids, dessen Stadt Bethlehem war.","Lk 2,1–4"],
+["Welcher römische Kaiser ordnete laut Lukas die Schätzung an?","Kaiser Augustus.","Lk 2,1"],
+["Wird im Lukasevangelium ein Stall erwähnt?","Nein. Lukas nennt nur die Krippe und dass „kein Raum in der Herberge“ war. Der Stall stammt aus der Tradition – weil eine Krippe ein Futtertrog ist.","Lk 2,7"]],
+[["♪ Hört genau hin: Welches Weihnachtslied ist das?","„Stille Nacht, heilige Nacht“","Melodie: Franz Xaver Gruber, Text: Joseph Mohr (erstmals gesungen 1818)","stille"],
+["♪ Hört genau hin: Welches Weihnachtslied ist das?","„O Tannenbaum“","Text: Ernst Anschütz (1824), Melodie: Volksweise","tanne"],
+["Ergänze: „Alle Jahre wieder kommt das Christuskind ___ …“","„… auf die Erde nieder, wo wir Menschen sind.“","Alle Jahre wieder – Text: Wilhelm Hey (1837)"],
+["In welchem heutigen Land wurde „Stille Nacht“ 1818 zum ersten Mal gesungen?","In Österreich – in Oberndorf bei Salzburg (Text: Joseph Mohr, Melodie: Franz Xaver Gruber).","Erstaufführung am 24.12.1818 in St. Nikola, Oberndorf","stille"],
+["Ergänze: „Es ist ein Ros entsprungen aus einer Wurzel zart, wie uns die Alten sungen, von ___ kam die Art.“","„… von Jesse kam die Art“ – Jesse (Isai) war der Vater von König David.","Lied aus dem 16. Jh.; vgl. Jes 11,1"]]
+]},
+{finale:["Was bedeutet der Name „Jesus“?","„Gott rettet“ bzw. „Gott hilft“ (hebräisch Jeschua / Jehoschua).","Mt 1,21"],
+special:[[0,3],[4,2]],
+q:[
+[["An welchem Datum ist Heiligabend?","Am 24. Dezember.",""],
+["Welches Fest feiern viele Christen am 6. Januar?","Das Fest der Erscheinung des Herrn (Epiphanias) – volkstümlich „Heilige Drei Könige“.","Mt 2,1–12"],
+["Welches Fest gilt im Christentum als das höchste – Weihnachten oder Ostern?","Ostern (Feier der Auferstehung Jesu). Weihnachten ist aber das bekannteste Fest.","Kirchenjahr"],
+["Die Bibel nennt kein Geburtsdatum Jesu. Warum feiern wir trotzdem am 25. Dezember?","Das Datum ist seit dem 4. Jh. in Rom belegt. Häufige Erklärung: Nähe zur Wintersonnenwende bzw. zum römischen Fest des „Sol Invictus“. Andere leiten es aus Berechnungen ab – endgültig geklärt ist es nicht.","Chronograph von 354 (Eintrag für das Jahr 336)"],
+["Was bedeutet der Titel „Christus“?","„Der Gesalbte“ (griechisch christós) – entspricht dem hebräischen „Messias“.","griech. christós / hebr. maschiach"]],
+[["Welcher Baum wird in Deutschland traditionell als Weihnachtsbaum aufgestellt?","Eine Tanne (heute meist Nordmanntanne) oder eine Fichte.",""],
+["Wie heißt das typische Weihnachtsgebäck aus Hefeteig mit Rosinen und Puderzucker, für das z. B. Dresden berühmt ist?","Der (Christ-)Stollen.","Dresdner Christstollen"],
+["Wie heißt der Brauch, bei dem Kinder als Könige verkleidet von Haus zu Haus ziehen, den Segen bringen und Spenden sammeln?","Sternsingen (Aktion Dreikönigssingen).","Kindermissionswerk „Die Sternsinger“ / BDKJ"],
+["Am 4. Dezember schneidet man Kirschzweige und stellt sie ins Wasser, damit sie an Weihnachten blühen. Wie heißen sie?","Barbarazweige – benannt nach der heiligen Barbara (Gedenktag 4. Dezember).",""],
+["In Schweden wird am 13. Dezember ein Lichterfest gefeiert, bei dem eine junge Frau eine Lichterkrone trägt. Wie heißt es?","Das Luciafest (Lucia-Tag).","Gedenktag der hl. Lucia"]],
+[["Wofür steht das Licht der Kerzen an Weihnachten?","Für Jesus als „Licht der Welt“ – Licht, das in die dunkle Jahreszeit kommt.","Joh 8,12"],
+["Warum gibt es am 6. Dezember kleine Geschenke?","Zur Erinnerung an den heiligen Bischof Nikolaus (4. Jh.), der der Legende nach heimlich armen Menschen half.","Nikolauslegenden"],
+["Früher hängte man rote Äpfel an den Weihnachtsbaum (heute: Christbaumkugeln). Woran erinnerten sie?","An den Paradiesbaum aus der Geschichte von Adam und Eva – der 24. Dezember ist ihr Gedenktag. Im Mittelalter gab es dazu „Paradiesspiele“ mit einem geschmückten Baum.","Gen 2–3; Brauchtumsgeschichte"],
+["Manche Adventskränze haben eine rosa Kerze für den 3. Advent. Was bedeutet sie?","Der 3. Advent heißt „Gaudete“ („Freut euch!“): Die Hälfte der Wartezeit ist geschafft, die Vorfreude überwiegt – das Violett wird zu Rosa aufgehellt.","Phil 4,4"],
+["Gold, Weihrauch und Myrrhe: Wie werden die drei Gaben traditionell gedeutet?","Gold für den König, Weihrauch für Gott, Myrrhe für den Menschen – sie verweist auf Leiden und Tod (Myrrhe diente zur Salbung Verstorbener).","Mt 2,11; Deutung seit den Kirchenvätern"]],
+[["Wem verkündete ein Engel als Erstes die Geburt Jesu?","Den Hirten auf dem Feld.","Lk 2,8–11"],
+["Aus welcher Stadt kamen Maria und Josef?","Aus Nazareth in Galiläa.","Lk 2,4"],
+["Mit welchen Worten beginnt der Engel seine Botschaft an die Hirten?","„Fürchtet euch nicht!“","Lk 2,10"],
+["Woran sollten die Hirten das Kind erkennen?","„Ihr werdet finden das Kind in Windeln gewickelt und in einer Krippe liegen.“","Lk 2,12 (Lutherbibel 1912)"],
+["Wer war laut Lukas zur Zeit der Geburt Statthalter (Landpfleger) in Syrien?","Quirinius (in der Lutherbibel 1912: Cyrenius).","Lk 2,2"]],
+[["Ergänze: „Leise rieselt der Schnee, still und starr ___ …“","„… ruht der See“","Leise rieselt der Schnee – Eduard Ebel (1895)"],
+["Ergänze: „Kling, Glöckchen, klingelingeling, kling, Glöckchen, kling! Lasst mich ein, ihr Kinder, ___ …“","„… ist so kalt der Winter“","Kling, Glöckchen – Text: Karl Enslin (19. Jh.)"],
+["Ergänze: „O du fröhliche, o du selige, ___ Weihnachtszeit!“","„… gnadenbringende Weihnachtszeit!“","O du fröhliche – Text: Johannes Daniel Falk (1816)"],
+["Ergänze: „Ihr Kinderlein, kommet, o kommet doch all! Zur Krippe her kommet ___ …“","„… in Bethlehems Stall“","Ihr Kinderlein, kommet – Text: Christoph von Schmid"],
+["Ergänze und nenne den Dichter: „Vom Himmel hoch, da komm ich her, ich bring euch ___ …“","„… gute neue Mär“ – gedichtet von Martin Luther (1535).","Vom Himmel hoch – Martin Luther"]]
+]},
+{finale:["Auf welche Figur geht der heutige Weihnachtsmann zurück – und welches Unternehmen hat sein Bild im roten Mantel durch Werbung stark geprägt?","Auf den heiligen Nikolaus (über den niederländischen „Sinterklaas“ → „Santa Claus“). Geprägt hat das Bild u. a. Coca-Cola-Werbung ab 1931 – erfunden hat Coca-Cola ihn aber nicht; rot gekleidete Darstellungen gab es schon vorher.","Werbeillustrationen von Haddon Sundblom ab 1931"],
+special:[[2,2],[4,3]],
+q:[
+[["An welchem Datum ist der 1. Weihnachtsfeiertag?","Am 25. Dezember.",""],
+["Mit welchem Tag beginnt das neue Kirchenjahr?","Mit dem 1. Advent.","Kirchenjahr"],
+["Der 26. Dezember ist im Kirchenkalender einem Heiligen gewidmet. Welchem?","Dem heiligen Stephanus, dem ersten christlichen Märtyrer (Stephanstag).","Apg 6–7"],
+["Mit welchem Fachbegriff beschreibt die Theologie das, was Christen an Weihnachten feiern: „Gott wird Mensch“?","Inkarnation (Menschwerdung Gottes).","Joh 1,14"],
+["Bis zu welchem Fest am 2. Februar blieben Krippen und Weihnachtsschmuck traditionell stehen?","Bis Mariä Lichtmess (Darstellung des Herrn) – 40 Tage nach Weihnachten.","Lk 2,22–39"]],
+[["Wie heißt das Verteilen der Geschenke an Heiligabend?","Die Bescherung.",""],
+["Wer bringt in vielen Regionen Deutschlands statt des Weihnachtsmanns die Geschenke?","Das Christkind.",""],
+["Welcher Vogel kommt in vielen Familien traditionell als Weihnachtsbraten auf den Tisch?","Die Gans (Weihnachtsgans).",""],
+["Wie heißt die furchteinflößende Begleitfigur des Nikolaus im Alpenraum?","Der Krampus (anderswo: Knecht Ruprecht).",""],
+["In Polen bleibt an Heiligabend ein Platz am Tisch frei. Für wen?","Für einen unerwarteten Gast, z. B. einen Wanderer oder Bedürftigen – manche denken dabei auch an Verstorbene.","Polnischer Brauch zur „Wigilia“"]],
+[["Wozu dient ein Adventskalender?","Er macht die Wartezeit bis Weihnachten sichtbar – jeden Tag ein Türchen.",""],
+["Warum stellt man die Heiligen Drei Könige oft erst am 6. Januar in die Krippe?","Weil ihre Ankunft beim Kind traditionell am Dreikönigstag (Epiphanias) gefeiert wird.","Mt 2,1–12"],
+["Warum hängt man in englischsprachigen Ländern Strümpfe für Geschenke an den Kamin?","Nach einer Nikolauslegende warf der Heilige Gold durch den Kamin, das in zum Trocknen aufgehängten Strümpfen landete.","Nikolauslegende"],
+["Was bedeuten die Kreisform und das Grün beim Adventskranz?","Der Kreis ohne Anfang und Ende steht für die Ewigkeit, das immergrüne Grün für Leben und Hoffnung.","Brauchtumsdeutung"],
+["Warum soll Martin Luther die Bescherung vom Nikolaustag auf Weihnachten verlegt haben?","Er lehnte die Heiligenverehrung ab und wollte Christus in den Mittelpunkt stellen: Der „Heilige Christ“ – daraus wurde das Christkind – sollte die Gaben bringen. (So überliefert; im Detail historisch nicht ganz gesichert.)","Brauchtumsgeschichte, 16. Jh."]],
+[["Welche Himmelserscheinung führte die Weisen zum Kind?","Ein Stern.","Mt 2,2.9–10"],
+["Welche drei Geschenke brachten die Weisen?","Gold, Weihrauch und Myrrhe.","Mt 2,11"],
+["Zu welchem König gingen die Weisen zuerst, um nach dem neugeborenen König zu fragen?","Zu König Herodes in Jerusalem.","Mt 2,1–3"],
+["Wie viele Weise nennt die Bibel?","Gar keine Zahl! Matthäus spricht nur von „Weisen aus dem Morgenland“. Die Zahl drei und die Namen Caspar, Melchior, Balthasar stammen aus der späteren Tradition – abgeleitet von den drei Gaben.","Mt 2,1"],
+["Wohin floh die Familie, nachdem Josef im Traum gewarnt worden war?","Nach Ägypten.","Mt 2,13–14"]],
+[["Ergänze: „Morgen, Kinder, wird's was geben, morgen werden ___!“","„… wir uns freun!“","Morgen, Kinder – Text: K. F. Splittegarb (1795), später bearbeitet"],
+["Ergänze: „Kommet, ihr Hirten, ihr Männer und Fraun, kommet, das ___ …“","„… liebliche Kindlein zu schaun“","Kommet, ihr Hirten – Text: Carl Riedel (1870)"],
+["Ergänze: „Süßer die Glocken nie klingen als ___ …“","„… zu der Weihnachtszeit“","Süßer die Glocken – Text: F. W. Kritzinger (19. Jh.)"],
+["Ergänze: „Macht hoch die Tür, die Tor macht weit; es kommt ___ …“","„… der Herr der Herrlichkeit“ – ein Adventslied.","Macht hoch die Tür – Text: Georg Weissel (1623)"],
+["♪ Hört genau hin: Welches Weihnachtslied ist das?","„Morgen kommt der Weihnachtsmann“. Dieselbe Melodie hat auch „Twinkle, Twinkle, Little Star“ (ursprünglich das französische „Ah! vous dirai-je, maman“) – wer das nennt, liegt auch richtig.","Text: Hoffmann von Fallersleben (1835)","twinkle"]]
+]},
+{finale:["Welches englische Weihnachtslied zählt die Tage von Weihnachten bis zum 6. Januar auf – mit immer mehr Geschenken?","„The Twelve Days of Christmas“ (Die zwölf Weihnachtstage).","Englisches Volkslied, gedruckt 1780"],
+special:[[0,2],[3,4]],
+q:[
+[["Wie wird die Nacht vom 24. auf den 25. Dezember genannt?","Die Heilige Nacht (Christnacht).",""],
+["Wie heißt der nächtliche Gottesdienst an Heiligabend in der katholischen Kirche?","Die Christmette.",""],
+["Welche liturgische Farbe hat die Adventszeit in der Kirche?","Violett – Farbe der Besinnung und Vorbereitung. An Weihnachten wechselt sie zu Weiß.","Liturgische Farben im Kirchenjahr"],
+["Bis wann dauert die Weihnachtszeit im katholischen Kirchenjahr?","Bis zum Fest der Taufe des Herrn – dem Sonntag nach dem 6. Januar.","Kirchenjahr (katholisch)"],
+["Warum feiern viele orthodoxe Christen, z. B. in Serbien, Weihnachten erst am 7. Januar?","Sie richten sich nach dem julianischen Kalender. Dessen 25. Dezember fällt derzeit auf unseren 7. Januar (13 Tage Unterschied).","Julianischer vs. gregorianischer Kalender"]],
+[["Wie heißt der Markt, der in der Adventszeit in vielen Städten stattfindet?","Der Weihnachtsmarkt (z. B. Christkindlmarkt).",""],
+["Welches heiße Getränk aus Rotwein und Gewürzen gibt es auf fast jedem Weihnachtsmarkt?","Glühwein (alkoholfrei: Kinderpunsch).",""],
+["Wie heißt das Häuschen aus Lebkuchen, das an das Märchen von Hänsel und Gretel erinnert?","Das Lebkuchen- oder Knusperhaus (Hexenhaus).",""],
+["Wie heißt der Brauch, bei dem jeder per Los eine Person zugeteilt bekommt und ihr anonym ein kleines Geschenk macht?","Wichteln (englisch: „Secret Santa“).",""],
+["Welcher Weihnachtsmarkt wurde bereits 1434 erstmals erwähnt und gilt als einer der ältesten in Deutschland?","Der Dresdner Striezelmarkt.","Erste urkundliche Erwähnung 1434"]],
+[["Warum findet man Engel so oft als Weihnachtsschmuck?","Engel verkündeten den Hirten die Geburt Jesu und lobten Gott.","Lk 2,9–14"],
+["Was bedeutet das englische Wort „Christmas“ ursprünglich?","„Christ's Mass“ – die Messe (der Gottesdienst) zu Ehren Christi.","altenglisch Crīstesmæsse"],
+["Der Christstollen wird dick mit weißem Puderzucker bestreut. Wie wird er traditionell gedeutet?","Er soll an das in weiße Windeln gewickelte Christkind erinnern.","Traditionelle Brauchtumsdeutung"],
+["Was soll die Krippe – ein Futtertrog für Tiere – über die Geburt Jesu aussagen?","Gott kommt nicht in Reichtum und Macht, sondern arm und einfach zur Welt – und zuerst erfahren es einfache Leute: die Hirten.","Lk 2,7–12"],
+["Was sind die „Raunächte“, und woher kommt die Idee dieser „Zeit zwischen den Jahren“?","Die Nächte zwischen Weihnachten und dem 6. Januar. Eine Erklärung: Das Mondjahr (354 Tage) ist rund 11 Tage bzw. 12 Nächte kürzer als das Sonnenjahr – diese Tage galten als „außerhalb der Zeit“. Im Volksglauben eine Zeit für Geister, Orakel und Ausräuchern.","Volkskunde; Erklärungen nicht einheitlich"]],
+[["Welche Tiere hüteten die Hirten in der Weihnachtsnacht?","Ihre Herde – traditionell Schafe.","Lk 2,8"],
+["Ergänze den Lobgesang der Engel: „Ehre sei Gott in der Höhe und ___ …“","„… Friede auf Erden und den Menschen ein Wohlgefallen.“","Lk 2,14 (Lutherbibel 1912)"],
+["Welcher Engel kündigte Maria die Geburt Jesu an?","Der Engel Gabriel.","Lk 1,26–31"],
+["Matthäus nennt für Jesus den Namen „Immanuel“. Was bedeutet er?","„Gott mit uns“.","Mt 1,23; Jes 7,14"],
+["In welchen beiden Evangelien wird von der Geburt Jesu erzählt?","Bei Matthäus und Lukas. Markus und Johannes erzählen keine Geburtsgeschichte.","Mt 1–2; Lk 1–2"]],
+[["Ergänze: „Lasst uns froh und munter sein und uns ___!“","„… recht von Herzen freun!“","Volkslied aus dem Hunsrück (19. Jh.)"],
+["♪ Hört genau hin: Welches Weihnachtslied ist das?","„O Tannenbaum“","Text: Ernst Anschütz (1824), Melodie: Volksweise","tanne"],
+["♪ Hört genau hin: Welches Weihnachtslied ist das?","„Stille Nacht, heilige Nacht“","Melodie: Franz Xaver Gruber, Text: Joseph Mohr (erstmals gesungen 1818)","stille"],
+["♪ Hört genau hin: Welches englische Weihnachtslied ist das?","„Jingle Bells“","James Lord Pierpont (1857)","jingle"],
+["„Tochter Zion, freue dich, jauchze laut, Jerusalem!“ – Von welchem Barockkomponisten stammt die Melodie?","Von Georg Friedrich Händel (Chor aus dem Oratorium „Judas Maccabaeus“, ursprünglich aus „Joshua“).","Deutscher Text: Friedrich Heinrich Ranke (1826)"]]
+]}
+];
+
+const $=id=>document.getElementById(id);
+const KEY="weihnachts-jeopardy-v1";
+let S=null, cur=null, tm=null, actx=null;
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function loadSaved(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+function fmtQ(t){return t.replace(/___/g,'<span class="gap"></span>')}
+function isSpecial(c,r){return V[S.v].special.some(x=>x[0]===c&&x[1]===r)}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
+
+/* ---------- Töne ---------- */
+function tone(freqs,dur=.18){
+  if(!S||!S.sound) return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    let t=actx.currentTime;
+    freqs.forEach(f=>{const o=actx.createOscillator(),g=actx.createGain();o.type="sine";o.frequency.value=f;
+      g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.25,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+      o.connect(g).connect(actx.destination);o.start(t);o.stop(t+dur+.02);t+=dur*.8;});
+  }catch(e){}
+}
+const chime=()=>tone([784,988,1175,1568],.16), ding=()=>tone([660],.25), buzz=()=>tone([220,196],.3);
+
+/* ---------- Start ---------- */
+function buildStart(){
+  const prev=loadSaved();
+  const names=(prev&&prev.names)||DEF_NAMES;
+  $("names").innerHTML=names.map((n,i)=>`<input id="name${i}" maxlength="18" value="${n.replace(/"/g,'&quot;')}" style="border-color:${COL[i]}" aria-label="Name Gruppe ${i+1}">`).join('');
+  $("variants").innerHTML=V.map((_,i)=>`<button class="vbtn" data-v="${i}">Variante ${i+1}<small>25 Fragen + Finale</small></button>`).join('');
+  if(prev&&typeof prev.v==="number"&&!prev.over){
+    const done=Object.keys(prev.used||{}).length;
+    $("resumeBox").innerHTML=`<button class="resume" id="bResume">Gespeichertes Spiel fortsetzen (Variante ${prev.v+1}, ${done}/25 gespielt)</button>`;
+    $("bResume").onclick=()=>{S=prev;showBoard();};
+  } else $("resumeBox").innerHTML="";
+  $("optTimer").checked=!!(prev&&prev.timer);
+  $("optSound").checked=prev?prev.sound!==false:true;
+}
+$("variants").addEventListener("click",e=>{
+  const b=e.target.closest(".vbtn"); if(!b) return;
+  S={v:+b.dataset.v,names:[0,1,2,3].map(i=>($("name"+i).value.trim()||DEF_NAMES[i])),scores:[0,0,0,0],used:{},turn:0,
+     timer:$("optTimer").checked,sound:$("optSound").checked,finale:false,over:false};
+  save(); chime(); showBoard();
+});
+
+/* ---------- Spielbrett ---------- */
+function showBoard(){
+  $("btitle").textContent=`Weihnachts-Jeopardy · Variante ${S.v+1}`;
+  let h=CATS.map(c=>`<div class="cat">${c}</div>`).join('');
+  for(let r=0;r<5;r++)for(let c=0;c<5;c++){
+    const k=c+"-"+r, u=S.used[k];
+    const who=u===undefined?"":(u<0?"–":S.names[u]);
+    h+=`<button class="cell${u!==undefined?" used":""}" data-c="${c}" data-r="${r}" data-who="${who.replace(/"/g,'&quot;')}" ${u!==undefined?"disabled":""}>${(r+1)*100}</button>`;
+  }
+  $("grid").innerHTML=h;
+  renderScores();
+  $("bFinale").classList.toggle("hot",Object.keys(S.used).length>=25&&!S.finale);
+  show("board");
+}
+function renderScores(){
+  $("scores").innerHTML=S.names.map((n,i)=>`<div class="score${S.turn===i?" turn":""}" style="background:${COL[i]}">
+    <div class="nm" data-turn="${i}" title="Als „am Zug“ markieren"></div><div class="pt">${S.scores[i]}</div>
+    <div class="adj"><button data-adj="${i}" data-d="100" title="Korrektur +100">+100</button><button data-adj="${i}" data-d="-100" title="Korrektur −100">−100</button></div></div>`).join('');
+  document.querySelectorAll("#scores .nm").forEach((el,i)=>el.textContent=S.names[i]);
+}
+$("grid").addEventListener("click",e=>{const b=e.target.closest(".cell:not(.used)"); if(b) openQ(+b.dataset.c,+b.dataset.r);});
+$("scores").addEventListener("click",e=>{
+  const t=e.target.closest("[data-turn]"), a=e.target.closest("[data-adj]");
+  if(t){S.turn=+t.dataset.turn;save();renderScores();}
+  if(a){S.scores[+a.dataset.adj]+=+a.dataset.d;save();renderScores();}
+});
+$("bNew").onclick=()=>{if(confirmBox()){S.over=true;save();buildStart();show("start");}};
+let lastNew=0;
+function confirmBox(){ // zweimal klicken statt confirm() (in manchen Umgebungen blockiert)
+  const now=Date.now();
+  if(now-lastNew<2500){lastNew=0;$("bNew").textContent="Neues Spiel";return true;}
+  lastNew=now;$("bNew").textContent="Nochmal klicken zum Bestätigen";
+  setTimeout(()=>{$("bNew").textContent="Neues Spiel"},2500);return false;
+}
+$("bFull").onclick=()=>{
+  const d=document, el=d.documentElement;
+  try{
+    if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);}
+    else{(el.requestFullscreen||el.webkitRequestFullscreen).call(el);}
+  }catch(e){}
+};
+
+/* ---------- Frage-Overlay ---------- */
+function setOv(o){
+  $("oMeta").textContent=o.meta||"";
+  $("oStar").classList.toggle("hide",!o.star);
+  $("oQ").innerHTML=o.q||"";
+  $("oA").classList.add("hide");$("oSrc").classList.add("hide");$("oAward").classList.add("hide");
+  $("oTimer").classList.add("hide");$("oNum").classList.add("hide");
+  $("oMain").classList.toggle("hide",!o.main); $("oMain").textContent=o.main||"";
+  $("oBack").classList.toggle("hide",!o.back);
+  stopMel(); $("oMel").classList.add("hide");
+  $("ov").classList.add("on");
+}
+function closeOv(){stopTimer();stopMel();$("ov").classList.remove("on");cur=null;}
+
+function openQ(c,r){
+  const sp=isSpecial(c,r);
+  cur={type:"q",c,r,sp,stage:sp?"intro":"q",val:(r+1)*100*(sp?2:1)};
+  if(sp){ chime(); setOv({meta:`${CATS[c].replace("­","")} · ${(r+1)*100}`,star:true,q:"Stern von Bethlehem!<br><span style='font-size:.6em;color:var(--muted)'>Diese Frage zählt doppelt: "+cur.val+" Punkte</span>",main:"Frage zeigen",back:true}); }
+  else showQuestion();
+}
+function showQuestion(){
+  const [q]=V[S.v].q[cur.c][cur.r];
+  cur.stage="q";
+  setOv({meta:`${CATS[cur.c].replace("­","")} · ${cur.val} Punkte${cur.sp?" ★":""} · am Zug: ${S.names[S.turn]}`,q:fmtQ(q),main:"Antwort einblenden",back:true});
+  const mk=V[S.v].q[cur.c][cur.r][3];
+  if(mk){$("oMel").dataset.m=mk;$("oMel").classList.remove("hide");$("oMel").classList.toggle("bigmel",q.startsWith("♪"));}
+  if(S.timer) startTimer(30);
+}
+function reveal(){
+  stopTimer();
+  const [,a,src]=cur.type==="f"?V[S.v].finale:V[S.v].q[cur.c][cur.r];
+  $("oA").textContent=a; $("oA").classList.remove("hide");
+  if(src){$("oSrc").textContent="Quelle: "+src;$("oSrc").classList.remove("hide");}
+  $("oMain").classList.add("hide"); $("oBack").classList.add("hide");
+  cur.stage="a"; ding();
+  if(cur.type==="q"){
+    $("oAward").innerHTML=S.names.map((n,i)=>`<button data-g="${i}" style="background:${COL[i]}"></button>`).join('')+`<button class="none" data-g="-1">Niemand</button>`;
+    $("oAward").querySelectorAll("[data-g]").forEach(b=>{const g=+b.dataset.g;if(g>=0)b.textContent=`✓ ${S.names[g]} (+${cur.val})`;});
+  } else {
+    cur.sel=[false,false,false,false];
+    $("oAward").innerHTML=S.names.map((n,i)=>`<button data-f="${i}" class="off" style="background:${COL[i]}"></button>`).join('')+`<button class="none" id="fDone">Punkte vergeben & Siegerehrung</button>`;
+    $("oAward").querySelectorAll("[data-f]").forEach(b=>b.textContent=S.names[+b.dataset.f]);
+  }
+  $("oAward").classList.remove("hide");
+}
+function award(g){
+  if(g>=0) S.scores[g]+=cur.val;
+  S.used[cur.c+"-"+cur.r]=g;
+  S.turn=(S.turn+1)%4;
+  save(); g>=0?chime():buzz(); closeOv(); showBoard();
+}
+function toggleF(i){cur.sel[i]=!cur.sel[i];const b=$("oAward").querySelector(`[data-f="${i}"]`);b.classList.toggle("sel",cur.sel[i]);b.classList.toggle("off",!cur.sel[i]);b.textContent=S.names[i]+(cur.sel[i]?" ✓ +1000":"");}
+function finishFinale(){
+  cur.sel.forEach((s,i)=>{if(s)S.scores[i]+=1000;});
+  S.finale=true; S.over=true; save(); closeOv(); showEnd();
+}
+$("oAward").addEventListener("click",e=>{
+  const g=e.target.closest("[data-g]"), f=e.target.closest("[data-f]");
+  if(g) award(+g.dataset.g);
+  else if(f) toggleF(+f.dataset.f);
+  else if(e.target.id==="fDone") finishFinale();
+});
+$("oMain").onclick=()=>{
+  if(cur.stage==="intro") (cur.type==="f"?showFinaleQ():showQuestion());
+  else if(cur.stage==="q") reveal();
+};
+$("oBack").onclick=closeOv;
+
+/* ---------- Finale ---------- */
+$("bFinale").onclick=()=>{
+  cur={type:"f",stage:"intro"};
+  chime();
+  setOv({meta:"Finalrunde",star:true,q:"Jede Gruppe schreibt ihre Antwort auf einen Zettel.<br><span style='font-size:.6em;color:var(--muted)'>Jede richtige Antwort: +1000 Punkte · kein Abzug</span>",main:"Finalfrage zeigen",back:true});
+};
+function showFinaleQ(){
+  cur.stage="q";
+  setOv({meta:"Finalfrage · +1000 Punkte für jede richtige Antwort",q:fmtQ(V[S.v].finale[0]),main:"Antwort einblenden",back:false});
+  if(S.timer) startTimer(60);
+}
+
+/* ---------- Siegerehrung ---------- */
+function showEnd(){
+  const order=[0,1,2,3].sort((a,b)=>S.scores[b]-S.scores[a]);
+  const rank=i=>1+order.filter(j=>S.scores[j]>S.scores[i]).length;
+  const heights={1:"100%",2:"78%",3:"60%",4:"44%"};
+  const seq=[order[1],order[0],order[2],order[3]];
+  $("podium").innerHTML=seq.map(i=>`<div class="pod" style="background:${COL[i]};height:${heights[rank(i)]}"><div class="r">${rank(i)}.</div><div class="n" data-n="${i}"></div><div class="p">${S.scores[i]}</div></div>`).join('');
+  $("podium").querySelectorAll("[data-n]").forEach(el=>el.textContent=S.names[+el.dataset.n]);
+  show("end"); chime();
+}
+$("eBack").onclick=()=>{S.over=false;save();showBoard();};
+$("eNew").onclick=()=>{buildStart();show("start");};
+
+
+/* ---------- Melodien (gemeinfreie Weisen, als Glockenspiel synthetisiert) ---------- */
+const MEL={
+ stille:{u:.28,n:"G5:1.5 A5:.5 G5:1 E5:3 G5:1.5 A5:.5 G5:1 E5:3 D6:2 D6:1 B5:3 C6:2 C6:1 G5:3"},
+ tanne:{u:.5,n:"G4:1 C5:.75 C5:.25 C5:1.5 D5:.5 E5:.75 E5:.25 E5:1.5 E5:.5 D5:.5 E5:.5 F5:1 B4:1 D5:1 C5:2"},
+ jingle:{u:.3,n:"E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 E5:1 D5:1 D5:1 E5:1 D5:2 G5:2"},
+ twinkle:{u:.45,n:"C5:1 C5:1 G5:1 G5:1 A5:1 A5:1 G5:2 F5:1 F5:1 E5:1 E5:1 D5:1 D5:1 C5:2"}
+};
+const ST={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+function freq(n){const m=n.match(/^([A-G])([#b]?)(\d)$/);let s=ST[m[1]]+(m[2]==="#"?1:m[2]==="b"?-1:0);return 440*Math.pow(2,((+m[3]+1)*12+s-69)/12);}
+let melNodes=[],melT=null;
+function stopMel(){melNodes.forEach(o=>{try{o.stop()}catch(e){}});melNodes=[];clearTimeout(melT);const b=$("oMel");if(b)b.textContent="♪ Melodie anspielen";}
+function playMel(key){
+  stopMel();
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==="suspended")actx.resume();
+    const m=MEL[key];let t=actx.currentTime+.05;
+    m.n.split(" ").forEach(tok=>{
+      const [nt,d]=tok.split(":");const dur=+d*m.u;
+      if(nt!=="R"){const f=freq(nt),len=Math.min(Math.max(dur*1.6,.5),1.6);
+        [[1,.32],[2,.09],[3.01,.04]].forEach(([k,a])=>{const o=actx.createOscillator(),g=actx.createGain();o.type="sine";o.frequency.value=f*k;
+          g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(a,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+len);
+          o.connect(g).connect(actx.destination);o.start(t);o.stop(t+len+.05);melNodes.push(o);});}
+      t+=dur;});
+    $("oMel").textContent="■ Stopp";
+    melT=setTimeout(stopMel,(t-actx.currentTime+1.2)*1000);
+  }catch(e){}
+}
+$("oMel").onclick=()=>{melNodes.length?stopMel():playMel($("oMel").dataset.m);};
+/* ---------- Timer ---------- */
+function startTimer(sec){
+  stopTimer();
+  const end=Date.now()+sec*1000;
+  $("oTimer").classList.remove("hide");$("oNum").classList.remove("hide");
+  const tick=()=>{
+    const left=Math.max(0,end-Date.now());
+    $("oBar").style.width=(left/(sec*10))+"%";
+    $("oNum").textContent=left>0?Math.ceil(left/1000)+" s":"Zeit ist um!";
+    if(left<=0){stopTimer(true);buzz();}
+  };
+  tick(); tm=setInterval(tick,100);
+}
+function stopTimer(keep){clearInterval(tm);tm=null;if(!keep){$("oTimer").classList.add("hide");$("oNum").classList.add("hide");}}
+
+/* ---------- Tastatur ---------- */
+addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT") return;
+  if(cur){
+    if((e.key===" "||e.key==="Enter")&&(cur.stage==="intro"||cur.stage==="q")){e.preventDefault();$("oMain").click();}
+    else if(cur.stage==="a"&&cur.type==="q"&&/^[0-4]$/.test(e.key)) award(e.key==="0"?-1:+e.key-1);
+    else if(cur.stage==="a"&&cur.type==="f"&&/^[1-4]$/.test(e.key)) toggleF(+e.key-1);
+    else if(cur.stage==="a"&&cur.type==="f"&&e.key==="Enter") finishFinale();
+    else if(e.key==="Escape"&&cur.stage!=="a") closeOv();
+    else if((e.key==="m"||e.key==="M")&&!$("oMel").classList.contains("hide")) $("oMel").click();
+  } else if((e.key==="f"||e.key==="F")&&$("board").classList.contains("on")) $("bFull").click();
+});
+
+/* ---------- Schnee ---------- */
+const cv=$("snow"),cx=cv.getContext("2d");let fl=[];
+function rs(){cv.width=innerWidth;cv.height=innerHeight;fl=Array.from({length:70},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*2.2+.6,s:Math.random()*.6+.25,d:Math.random()*.6-.3}));}
+addEventListener("resize",rs);rs();
+const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+(function loop(){
+  cx.clearRect(0,0,cv.width,cv.height);cx.fillStyle="rgba(255,255,255,.55)";
+  fl.forEach(f=>{cx.beginPath();cx.arc(f.x,f.y,f.r,0,7);cx.fill();if(!still){f.y+=f.s;f.x+=f.d;if(f.y>cv.height){f.y=-4;f.x=Math.random()*cv.width;}}});
+  if(!still) requestAnimationFrame(loop);
+})();
+
+window.claude?.hot?.snapshot?.(()=>S);
+buildStart();
+}
+</script>
+</body>
+</html>
